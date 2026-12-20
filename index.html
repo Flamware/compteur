@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#071a24">
+<title>Compteur GPS</title>
+<link href="https://fonts.googleapis.com/css2?family=Sora:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;height:100%}
+body{background:linear-gradient(180deg,#071a24,#0e3b43 75%,#15525c);color:#eef6f5;font:16px/1.5 Sora,system-ui,sans-serif;display:flex;flex-direction:column;align-items:center;padding:20px 16px;gap:14px}
+h1{font-size:22px;margin:0;font-weight:600;color:#bcd6d4}
+svg{width:min(420px,92vw);height:auto}
+#v{font-size:clamp(64px,22vw,120px);font-weight:700;line-height:1;color:#ffd166;margin-top:-30px}
+.u{color:#bcd6d4;margin-top:-6px}
+.g{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;width:min(420px,100%)}
+.g div{background:rgba(255,255,255,.07);border-radius:14px;padding:10px;text-align:center}
+.g b{display:block;font-size:22px}.g span{font-size:13px;color:#bcd6d4}
+button{font:inherit;font-weight:600;min-height:48px;padding:0 22px;border-radius:999px;border:0;background:#ff6b4a;color:#fff;cursor:pointer}
+button.alt{background:rgba(255,255,255,.12)}
+#etat{font-size:14px;color:#bcd6d4;text-align:center;max-width:420px}
+@media(prefers-reduced-motion:no-preference){#aig{transition:transform .8s cubic-bezier(.3,1.3,.5,1)}}
+</style>
+</head>
+<body>
+<h1>Compteur de vitesse GPS</h1>
+<svg id="cad" viewBox="0 0 240 140"></svg>
+<div id="v">–</div>
+<div class="u">km/h</div>
+<div class="g">
+<div><b id="max">0</b><span>max km/h</span></div>
+<div><b id="moy">0</b><span>moyenne km/h</span></div>
+<div><b id="dist">0</b><span>km parcourus</span></div>
+</div>
+<div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:center">
+<button id="go" type="button">Démarrer le GPS</button>
+<button id="raz" class="alt" type="button">Remettre à zéro</button>
+</div>
+<p id="etat">Touche « Démarrer » et autorise la localisation. Dans un train, pose le téléphone contre la vitre : le GPS capte mal au milieu du wagon.</p>
+<script>
+{
+const $=i=>document.getElementById(i);
+const R=95,C=120,Y=125,MAXV=350,a=t=>Math.PI*(1-t);
+let g=`<defs><linearGradient id="gv" x1="0" x2="1"><stop offset="0" stop-color="#5fc2b3"/><stop offset=".7" stop-color="#ffd166"/><stop offset="1" stop-color="#ff6b4a"/></linearGradient></defs>`;
+g+=`<path d="M${C-R} ${Y} A${R} ${R} 0 0 1 ${C+R} ${Y}" fill="none" stroke="rgba(255,255,255,.15)" stroke-width="12" stroke-linecap="round"/><path id="arc" fill="none" stroke="url(#gv)" stroke-width="12" stroke-linecap="round"/>`;
+for(let k=0;k<=7;k++){const t=k/7,c=Math.cos(a(t)),s=Math.sin(a(t));g+=`<line x1="${C+(R-14)*c}" y1="${Y-(R-14)*s}" x2="${C+(R-22)*c}" y2="${Y-(R-22)*s}" stroke="#bcd6d4" stroke-width="2"/><text x="${C+(R-36)*c}" y="${Y-(R-36)*s+4}" fill="#bcd6d4" font-size="11" text-anchor="middle">${k*50}</text>`}
+g+=`<g id="aig" style="transform-origin:${C}px ${Y}px"><path d="M${C-74} ${Y} L${C} ${Y-4} L${C} ${Y+4}Z" fill="#ff6b4a"/></g><circle cx="${C}" cy="${Y}" r="8" fill="#ffd166"/>`;
+$('cad').innerHTML=g;
+function aff(v){
+ const f=Math.min(Math.max(v,0),MAXV)/MAXV;
+ $('aig').style.transform=`rotate(${(f*180).toFixed(1)}deg)`;
+ $('arc').setAttribute('d',f>0.001?`M${C-R} ${Y} A${R} ${R} 0 0 1 ${(C+R*Math.cos(a(f))).toFixed(1)} ${(Y-R*Math.sin(a(f))).toFixed(1)}`:'');
+ $('v').textContent=Math.round(v);
+}
+aff(0);
+const hav=(p,q)=>{const r=x=>x*Math.PI/180,d1=r(q.lat-p.lat),d2=r(q.lon-p.lon),h=Math.sin(d1/2)**2+Math.cos(r(p.lat))*Math.cos(r(q.lat))*Math.sin(d2/2)**2;return 12742000*Math.asin(Math.sqrt(h))};
+let st={max:0,dist:0,tMove:0},prev=null,id=null,wl=null,lisse=null;
+function raz(){st={max:0,dist:0,tMove:0};prev=null;['max','moy','dist'].forEach(k=>$(k).textContent='0')}
+function pos(p){
+ const c=p.coords,now={lat:c.latitude,lon:c.longitude,t:p.timestamp,acc:c.accuracy};
+ let v=null;
+ if(c.speed!=null&&!isNaN(c.speed))v=c.speed*3.6;
+ if(prev&&now.acc<80){
+  const dt=(now.t-prev.t)/1000,d=hav(prev,now);
+  if(dt>0){ if(v==null&&dt>=1)v=d/dt*3.6;
+   if(d/dt*3.6<400){st.dist+=d; if(d/dt>1){st.tMove+=dt}} }
+ }
+ if(now.acc<80||!prev)prev=now;
+ if(v==null)return;
+ lisse=lisse==null?v:lisse*.5+v*.5;
+ aff(lisse);
+ if(lisse>st.max&&now.acc<50)st.max=lisse;
+ $('max').textContent=Math.round(st.max);
+ $('dist').textContent=(st.dist/1000).toFixed(1);
+ $('moy').textContent=st.tMove>0?Math.round(st.dist/st.tMove*3.6):0;
+ $('etat').textContent='GPS actif · précision ±'+Math.round(c.accuracy)+' m · '+new Date(p.timestamp).toLocaleTimeString('fr-FR');
+}
+function err(e){$('etat').textContent=e.code===1?'Localisation refusée : autorise-la dans les réglages du navigateur pour ce site.':'Pas de signal GPS pour l’instant ('+e.message+'). Rapproche le téléphone de la vitre.'}
+async function go(){
+ if(!('geolocation' in navigator)){$('etat').textContent='Ce navigateur ne donne pas accès au GPS.';return}
+ if(id!=null){navigator.geolocation.clearWatch(id);id=null;$('go').textContent='Démarrer le GPS';$('etat').textContent='GPS arrêté.';try{wl&&wl.release()}catch(e){}return}
+ $('etat').textContent='Recherche du signal GPS…';
+ id=navigator.geolocation.watchPosition(pos,err,{enableHighAccuracy:true,maximumAge:0,timeout:20000});
+ $('go').textContent='Arrêter';
+ try{wl=await navigator.wakeLock.request('screen')}catch(e){}
+}
+document.addEventListener('visibilitychange',async()=>{if(id!=null&&document.visibilityState==='visible'){try{wl=await navigator.wakeLock.request('screen')}catch(e){}}});
+$('go').onclick=go;$('raz').onclick=raz;
+}
+</script>
+</body>
+</html>
