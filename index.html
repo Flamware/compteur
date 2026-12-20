@@ -2,91 +2,760 @@
 <html lang="fr">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#071a24">
-<title>Compteur GPS</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Mon train</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css">
 <link href="https://fonts.googleapis.com/css2?family=Sora:wght@400;600;700&display=swap" rel="stylesheet">
 <style>
+:root{color-scheme:light dark;--bg:light-dark(#f4f1ea,#0b1d22);--ink:light-dark(#13262b,#eef3f2);--deep:#0e3b43;--deep2:#15525c;--coral:#ff6b4a;--sun:#ffd166;--panel:light-dark(#fff,#132c33);--mute:light-dark(#55676b,#9fb4b6);--line:light-dark(#d9d3c6,#244249)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
-html,body{margin:0;height:100%}
-body{background:linear-gradient(180deg,#071a24,#0e3b43 75%,#15525c);color:#eef6f5;font:16px/1.5 Sora,system-ui,sans-serif;display:flex;flex-direction:column;align-items:center;padding:20px 16px;gap:14px}
-h1{font-size:22px;margin:0;font-weight:600;color:#bcd6d4}
-svg{width:min(420px,92vw);height:auto}
-#v{font-size:clamp(64px,22vw,120px);font-weight:700;line-height:1;color:#ffd166;margin-top:-30px}
-.u{color:#bcd6d4;margin-top:-6px}
-.g{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;width:min(420px,100%)}
-.g div{background:rgba(255,255,255,.07);border-radius:14px;padding:10px;text-align:center}
-.g b{display:block;font-size:22px}.g span{font-size:13px;color:#bcd6d4}
-button{font:inherit;font-weight:600;min-height:48px;padding:0 22px;border-radius:999px;border:0;background:#ff6b4a;color:#fff;cursor:pointer}
-button.alt{background:rgba(255,255,255,.12)}
-#etat{font-size:14px;color:#bcd6d4;text-align:center;max-width:420px}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.55 Sora,system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(24px,4vw,56px) max(5vw,16px)}
+.in{max-width:1100px;margin:0 auto}
+h1{font-size:clamp(30px,6vw,48px);line-height:1.05;margin:0 0 6px;font-weight:700}
+h2{font-size:clamp(24px,4vw,32px);line-height:1.1;margin:0 0 14px}
+.hero{background:linear-gradient(180deg,var(--deep),var(--deep2));color:#eef6f5}
+.hero p{margin:0;color:#bcd6d4}
+.big{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin:22px 0 8px}
+.big div{background:rgba(255,255,255,.07);border-radius:14px;padding:12px 14px}
+.big b{display:block;font-size:clamp(26px,5vw,38px);line-height:1.1}
+.big span{font-size:14px;color:#bcd6d4}
+.big .hot b{color:var(--sun)}
+@media(prefers-reduced-motion:no-preference){#aiguille{transition:transform 1.2s cubic-bezier(.3,1.4,.5,1)}}
+svg#ligne{width:100%;height:auto;display:block;margin-top:10px}
+.ctl{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:14px}
+button{font:inherit;font-size:15px;min-height:44px;padding:0 16px;border-radius:999px;border:0;background:var(--coral);color:#fff;font-weight:600;cursor:pointer}
+button.alt{background:rgba(255,255,255,.12);color:inherit}
+.light button.alt{background:var(--line);color:var(--ink)}
+button:focus-visible,input:focus-visible,a:focus-visible{outline:3px solid var(--sun);outline-offset:2px}
+.hero a{color:var(--sun)}
+.note{font-size:13px;color:#bcd6d4;margin-top:10px}
+details{margin-top:14px}
+summary{cursor:pointer;min-height:44px;display:flex;align-items:center;font-weight:600}
+.hor{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-top:8px}
+.hor label{display:flex;flex-direction:column;font-size:14px;gap:4px}
+input[type=time]{font:inherit;font-size:16px;min-height:44px;border-radius:10px;border:1px solid #3d6f77;background:#0c3138;color:#fff;padding:0 10px}
+.grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr));gap:clamp(20px,4vw,48px);align-items:start}
+.card{background:var(--panel);border-radius:18px;padding:clamp(16px,3vw,26px);border:1px solid var(--line)}
+.q{font-size:19px;font-weight:600;margin:6px 0 14px;line-height:1.3}
+.opts{display:grid;gap:8px}
+.opts button{background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:12px;text-align:left;font-weight:400;padding:10px 14px}
+.opts button.ok{background:#1f9d6b;color:#fff;border-color:#1f9d6b}
+.opts button.ko{background:var(--coral);color:#fff;border-color:var(--coral)}
+.expl{min-height:3em;color:var(--mute);font-size:15px;margin-top:12px}
+.top{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;color:var(--mute);font-size:14px}
+#plateau{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;background:var(--deep);padding:8px;border-radius:16px;aspect-ratio:1;max-width:420px;margin:12px auto 0;touch-action:none;user-select:none}
+#plateau div{border-radius:10px;display:grid;place-items:center;font-weight:700;font-size:clamp(18px,5vw,30px);background:rgba(255,255,255,.08);color:#13262b}
+.foot{font-size:13px;color:var(--mute)}
+
+.hero{position:relative;overflow:hidden;background:linear-gradient(180deg,#071a24 0%,#0e3b43 70%,#15525c 100%)}
+.hero .in{position:relative;z-index:1}
+.paysage{position:absolute;inset:0;pointer-events:none}
+.paysage svg{position:absolute;left:0;width:200%;height:100%}
+.etoiles{opacity:.9}
+.lune{position:absolute;top:14px;right:4%;opacity:.8;width:54px;height:54px;border-radius:50%;background:#fff3c4;box-shadow:0 0 40px 10px rgba(255,243,196,.25)}
+.lune::after{content:"";position:absolute;inset:0 0 0 14px;border-radius:50%;background:radial-gradient(circle at 30% 40%,rgba(0,0,0,.08) 0 6px,transparent 7px),radial-gradient(circle at 60% 70%,rgba(0,0,0,.07) 0 4px,transparent 5px)}
+.tabs{display:flex;gap:8px;overflow-x:auto;padding-bottom:6px;margin-bottom:16px;scroll-snap-type:x proximity}
+.tabs button{flex:none;background:var(--panel);color:var(--ink);border:1px solid var(--line);scroll-snap-align:start}
+.tabs button[aria-selected=true]{background:var(--coral);color:#fff;border-color:var(--coral)}
+.panneau[hidden]{display:none}
+.panneau{max-width:640px}
+#memo{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;max-width:440px;margin:12px auto 0}
+.carte{aspect-ratio:3/4;perspective:600px;background:none;padding:0;border-radius:12px;min-height:0}
+.carte span{position:absolute;inset:0;display:grid;place-items:center;border-radius:12px;backface-visibility:hidden;transition:transform .45s;font-size:clamp(11px,2.8vw,15px);font-weight:600;padding:4px;text-align:center;line-height:1.15}
+.carte{position:relative}
+.carte .dos{background:repeating-linear-gradient(45deg,var(--deep) 0 10px,var(--deep2) 10px 20px);color:var(--sun);font-size:22px}
+.carte .face{background:var(--sun);color:#13262b;transform:rotateY(180deg)}
+.carte.vu .dos{transform:rotateY(180deg)}.carte.vu .face{transform:rotateY(360deg)}
+.carte.ok .face{background:#5fc2b3}
+#morpion{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;max-width:320px;margin:12px auto 0}
+#morpion button{aspect-ratio:1;font-size:clamp(34px,9vw,54px);background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:14px;padding:0}
+#morpion button.o{color:var(--coral)}#morpion button.x{color:#1f9d6b}
+#morpion button.gagne{background:var(--sun);color:#13262b}
+#mot{font-size:clamp(24px,6vw,36px);letter-spacing:.18em;font-weight:700;text-align:center;margin:16px 0;overflow-wrap:anywhere}
+#clavier{display:flex;flex-wrap:wrap;gap:6px;justify-content:center}
+#clavier button{min-width:40px;padding:0 8px;background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:10px}
+#clavier button:disabled{opacity:.3}
+#wagons{display:flex;gap:4px;justify-content:center;margin-top:8px}
+#wagons i{width:30px;height:16px;border-radius:5px;background:var(--coral);display:block;transition:opacity .3s,transform .3s}
+#wagons i.parti{opacity:.12;transform:translateY(6px)}
+#zone{height:240px;border-radius:18px;display:grid;place-items:center;text-align:center;font-size:22px;font-weight:700;cursor:pointer;user-select:none;background:var(--deep);color:#fff;margin-top:12px;padding:16px;touch-action:manipulation}
+#zone.attend{background:#b3372a}#zone.go{background:#1f9d6b}
+#serpent{display:block;width:100%;max-width:400px;aspect-ratio:1;margin:12px auto 0;border-radius:16px;background:#0b2a30;touch-action:none}
+.croix{display:grid;grid-template-columns:repeat(3,52px);gap:6px;justify-content:center;margin-top:10px}
+.croix button{padding:0;font-size:22px}
+.conf{position:fixed;top:-12px;width:9px;height:14px;border-radius:2px;z-index:50;pointer-events:none}
+
+input#num{font:inherit;font-size:16px;min-height:44px;border-radius:999px;border:1px solid #3d6f77;background:#0c3138;color:#fff;padding:0 18px;width:11em}
+input#num::placeholder{color:#8fb0b2}
+.compteur{display:flex;flex-wrap:wrap;align-items:center;gap:14px;margin:6px 0;background:rgba(0,0,0,.18);border-radius:18px;padding:12px 14px}
+.compteur svg{width:min(220px,58vw);height:auto;flex:none}
+.compteur>div{flex:1 1 200px;display:flex;flex-direction:column}
+.compteur b#vit{font-size:clamp(40px,9vw,60px);line-height:1;color:var(--sun)}
+.compteur span{color:#bcd6d4;font-size:14px}.compteur .mini b{color:#fff}.compteur .foot2{font-size:13px;margin-top:4px}
+.compteur .ctl{margin-top:8px}
 @media(prefers-reduced-motion:no-preference){#aig{transition:transform .8s cubic-bezier(.3,1.3,.5,1)}}
+#p4{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:5px;background:#1d4fa0;padding:8px;border-radius:16px;max-width:420px;margin:12px auto 0}
+#p4 .col{display:grid;gap:5px;padding:0;background:none;border-radius:8px;min-height:0}
+#p4 .col:hover{background:rgba(255,255,255,.08)}
+#p4 i{display:block;aspect-ratio:1;border-radius:50%;background:var(--bg);box-shadow:inset 0 3px 4px rgba(0,0,0,.25)}
+#p4 i.j{background:#ffd166}#p4 i.r{background:#ff6b4a}#p4 i.w{outline:3px solid #fff}
+#p4Niv button.on{background:var(--coral);color:#fff}
+.card button.alt{background:var(--bg);color:var(--ink);border:1px solid var(--line)}
+.pfc{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:12px}
+.duel{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:14px;text-align:center}
+.duel div{background:var(--bg);border-radius:14px;padding:12px}.duel span{display:block;color:var(--mute);font-size:14px}.duel b{font-size:24px}
+#allum{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;margin:14px 0}
+#allum i{width:8px;height:54px;border-radius:3px;background:linear-gradient(180deg,#ff6b4a 0 9px,#e9c48b 9px);display:block;transition:opacity .3s,transform .3s}
+#allum i.prise{opacity:.12;transform:rotate(20deg)}
+.alt2{background:var(--deep)}
+.nav{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:3px;max-width:360px;margin:4px auto 10px}
+.nav button,.nav i{aspect-ratio:1;border-radius:4px;background:#2a6f9e;border:0;padding:0;min-height:0;display:block}
+.nav button.eau,.nav i.eau{background:#9cc9e0}
+.nav .tou{background:#ff6b4a!important}.nav .cou{background:#7a1f12!important}
+.nav.petit{max-width:220px}.nav i.bat{background:#6b7b80}
+.mini2{text-align:center;color:var(--mute);font-size:14px;margin:8px 0 0}
+#carteBox{position:relative;height:min(420px,62vh);border-radius:18px;overflow:hidden;margin:14px 0 4px;background:#0b2a30}
+#carte{position:absolute;inset:0}
+#carteGo{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);z-index:2}
+.tgv{width:46px;height:20px;border-radius:12px 22px 22px 12px;background:#ff6b4a;border:2px solid #fff;box-shadow:0 4px 10px rgba(0,0,0,.45);position:relative}
+.tgv::after{content:"";position:absolute;left:8px;right:12px;top:4px;height:6px;border-radius:2px;background:#0e3b43}
+.pulse{position:absolute;left:50%;top:50%;width:70px;height:70px;margin:-35px 0 0 -35px;border-radius:50%;background:rgba(255,107,74,.25)}
+@media(prefers-reduced-motion:no-preference){.pulse{animation:pulse 2s ease-out infinite}@keyframes pulse{from{transform:scale(.3);opacity:1}to{transform:scale(1.4);opacity:0}}}
+@media(prefers-reduced-motion:no-preference){
+ #train{transition:transform 1s linear}
+ .loin{animation:defile 140s linear infinite}.mid{animation:defile 60s linear infinite}.pres{animation:defile 9s linear infinite}
+ @keyframes defile{to{transform:translateX(-50%)}}
+ .scint{animation:scint 3s ease-in-out infinite alternate}
+ @keyframes scint{from{opacity:.25}to{opacity:1}}
+ .conf{animation:tombe 2.2s ease-in forwards}
+ @keyframes tombe{to{transform:translateY(105vh) rotate(720deg)}}
+ #zone{transition:background .15s}
+ .big div{animation:monte .6s both}.big div:nth-child(2){animation-delay:.08s}.big div:nth-child(3){animation-delay:.16s}.big div:nth-child(4){animation-delay:.24s}
+ @keyframes monte{from{opacity:0;transform:translateY(12px)}}
+}
+
 </style>
 </head>
 <body>
-<h1>Compteur de vitesse GPS</h1>
-<svg id="cad" viewBox="0 0 240 140"></svg>
-<div id="v">–</div>
-<div class="u">km/h</div>
-<div class="g">
-<div><b id="max">0</b><span>max km/h</span></div>
-<div><b id="moy">0</b><span>moyenne km/h</span></div>
-<div><b id="dist">0</b><span>km parcourus</span></div>
+<section class="band hero">
+<div class="paysage" aria-hidden="true" id="paysage"></div>
+<div class="in">
+<h1 id="titre">Mon train</h1>
+<p id="sous">Entre ton numéro de train pour suivre le trajet en temps réel.</p>
+<form id="fTrain" class="ctl">
+<input id="num" inputmode="numeric" autocomplete="off" placeholder="N° de train" aria-label="Numéro de train">
+<button type="submit">Suivre</button>
+<span id="charge"></span>
+</form>
+<div class="big">
+<div class="hot"><b id="reste">–</b><span>avant le terminus</span></div>
+<div><b id="arr">–</b><span id="arrL">arrivée</span></div>
+<div><b id="proch">–</b><span id="prochL">prochain arrêt</span></div>
+<div><b id="ret">–</b><span>de retard</span></div>
 </div>
-<div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:center">
-<button id="go" type="button">Démarrer le GPS</button>
-<button id="raz" class="alt" type="button">Remettre à zéro</button>
+<svg id="ligne" viewBox="0 0 1000 190" aria-label="Ligne du trajet avec la position du train"></svg>
+<div class="compteur">
+<svg id="cadran" viewBox="0 0 240 140" aria-label="Compteur de vitesse GPS"></svg>
+<div>
+<b id="vit">–</b><span>km/h, vitesse GPS réelle</span>
+<span class="mini">Max <b id="vmax">0</b> · Moyenne <b id="vmoy">0</b> · <b id="vdist">0</b> km</span>
+<div class="ctl"><button id="gps" type="button">Démarrer le GPS</button><button id="gpsRaz" class="alt" type="button">Zéro</button></div>
+<span class="foot2" id="gpsEtat">Garde le téléphone contre la vitre pour capter le GPS.</span>
 </div>
-<p id="etat">Touche « Démarrer » et autorise la localisation. Dans un train, pose le téléphone contre la vitre : le GPS capte mal au milieu du wagon.</p>
+</div>
+<div id="carteBox"><div id="carte"></div><button id="carteGo" type="button">Afficher la carte 3D (position GPS)</button></div>
+<p class="note" id="majTxt">Données temps réel SNCF (transport.data.gouv.fr), actualisées toutes les 2 minutes.</p>
+</div>
+</section>
+
+<section class="band">
+<div class="in">
+<h2>La salle de jeux du wagon</h2>
+<div class="tabs" role="tablist" id="tabs">
+<button type="button" role="tab" data-p="p4">Puissance 4 · IA</button>
+<button type="button" role="tab" data-p="nav">Bataille navale · IA</button>
+<button type="button" role="tab" data-p="pfc">Pierre-feuille-ciseaux · IA</button>
+<button type="button" role="tab" data-p="nim">Allumettes · IA</button>
+<button type="button" role="tab" data-p="morp">Morpion · IA</button>
+<button type="button" role="tab" data-p="quiz">Quiz du rail</button>
+<button type="button" role="tab" data-p="fusion">Fusion 2048</button>
+<button type="button" role="tab" data-p="memo">Mémoire des gares</button>
+<button type="button" role="tab" data-p="pendu">Pendu ferroviaire</button>
+<button type="button" role="tab" data-p="reflexe">Réflexes</button>
+<button type="button" role="tab" data-p="serp">Train serpent</button>
+</div>
+
+<div class="card panneau" id="p-quiz" hidden>
+<div class="top"><h2>Le quiz du rail</h2><span id="qScore"></span></div>
+<div class="top"><span id="qNum"></span></div>
+<p class="q" id="qTxt"></p>
+<div class="opts" id="qOpts"></div>
+<p class="expl" id="qExpl"></p>
+<button id="qNext" type="button">Question suivante</button>
+</div>
+
+<div class="card panneau" id="p-fusion" hidden>
+<div class="top"><h2>Fusionne les wagons</h2><span>Score <b id="score">0</b> · Record <b id="best">0</b></span></div>
+<p class="foot">Glisse sur la grille (ou flèches du clavier) : deux tuiles identiques fusionnent. Vise 2048.</p>
+<div id="plateau" tabindex="0" aria-label="Grille de jeu"></div>
+<div class="ctl" style="justify-content:center"><button id="nouv" type="button">Nouvelle partie</button><span id="fin"></span></div>
+</div>
+
+<div class="card panneau" id="p-memo" hidden>
+<div class="top"><h2>Mémoire des gares</h2><span>Coups <b id="mCoups">0</b> · Record <b id="mBest">–</b></span></div>
+<p class="foot">Retourne les cartes deux par deux et retrouve les 8 paires de gares.</p>
+<div id="memo"></div>
+<div class="ctl" style="justify-content:center"><button id="mNouv" type="button">Mélanger</button><span id="mFin"></span></div>
+</div>
+
+<div class="card panneau" id="p-morp" hidden>
+<div class="top"><h2>Morpion contre le contrôleur</h2><span>Toi <b id="tV">0</b> · Nuls <b id="tN">0</b> · Lui <b id="tD">0</b></span></div>
+<p class="foot">Tu joues les X. Il joue bien, mais pas parfaitement : il fait parfois une erreur.</p>
+<div id="morpion"></div>
+<p class="expl" id="tMsg" style="text-align:center"></p>
+<div class="ctl" style="justify-content:center"><button id="tNouv" type="button">Rejouer</button></div>
+</div>
+
+<div class="card panneau" id="p-pendu" hidden>
+<div class="top"><h2>Pendu ferroviaire</h2><span>Gagnés <b id="pG">0</b> · Perdus <b id="pP">0</b></span></div>
+<p class="foot">Un mot du rail ou du Sud-Ouest. Chaque erreur fait partir un wagon : il en reste <b id="pReste">7</b>.</p>
+<div id="wagons"></div>
+<div id="mot"></div>
+<p class="expl" id="pMsg" style="text-align:center"></p>
+<div id="clavier"></div>
+<div class="ctl" style="justify-content:center"><button id="pNouv" type="button">Nouveau mot</button></div>
+</div>
+
+<div class="card panneau" id="p-reflexe" hidden>
+<div class="top"><h2>Réflexes de conducteur</h2><span>Record <b id="rBest">–</b></span></div>
+<p class="foot">Touche la zone pour commencer. Attends le feu vert, puis touche le plus vite possible.</p>
+<div id="zone" role="button" tabindex="0">Touche pour commencer</div>
+<p class="expl" id="rHist"></p>
+</div>
+
+<div class="card panneau" id="p-p4" hidden>
+<div class="top"><h2>Puissance 4 contre l'IA</h2><span>Toi <b id="p4V">0</b> · Nuls <b id="p4N">0</b> · IA <b id="p4D">0</b></span></div>
+<p class="foot">Aligne 4 jetons jaunes. L'IA calcule plusieurs coups à l'avance.</p>
+<div class="ctl" id="p4Niv" style="justify-content:center"><button type="button" class="alt" data-n="2">Facile</button><button type="button" class="alt" data-n="4">Moyen</button><button type="button" class="alt" data-n="7">Difficile</button></div>
+<div id="p4"></div>
+<p class="expl" id="p4Msg" style="text-align:center"></p>
+<div class="ctl" style="justify-content:center"><button id="p4Nouv" type="button">Nouvelle partie</button></div>
+</div>
+
+<div class="card panneau" id="p-pfc" hidden>
+<div class="top"><h2>Pierre, feuille, ciseaux</h2><span>Toi <b id="cV">0</b> · Nuls <b id="cN">0</b> · IA <b id="cD">0</b></span></div>
+<p class="foot">L'IA apprend tes habitudes au fil des manches et essaie de deviner ton prochain coup. Arriveras-tu à rester imprévisible ?</p>
+<div class="pfc" id="pfcBtn"><button type="button" data-c="0">Pierre</button><button type="button" data-c="1">Feuille</button><button type="button" data-c="2">Ciseaux</button></div>
+<div class="duel"><div><span>Toi</span><b id="cMoi">?</b></div><div><span>IA</span><b id="cIa">?</b></div></div>
+<p class="expl" id="cMsg" style="text-align:center"></p>
+</div>
+
+<div class="card panneau" id="p-nim" hidden>
+<div class="top"><h2>Les allumettes</h2><span>Toi <b id="nV">0</b> · IA <b id="nD">0</b></span></div>
+<p class="foot">21 allumettes. Chacun en prend 1, 2 ou 3 à son tour. Celui qui prend la dernière a perdu. L'IA connaît la stratégie gagnante… mais tu commences.</p>
+<div id="allum"></div>
+<div class="ctl" id="nBtn" style="justify-content:center"><button type="button" data-k="1">Prendre 1</button><button type="button" data-k="2">Prendre 2</button><button type="button" data-k="3">Prendre 3</button></div>
+<p class="expl" id="nMsg" style="text-align:center"></p>
+<div class="ctl" style="justify-content:center"><button id="nNouv" class="alt2" type="button">Nouvelle partie</button></div>
+</div>
+
+<div class="card panneau" id="p-nav" hidden>
+<div class="top"><h2>Bataille navale contre l'IA</h2><span>Toi <b id="bV">0</b> · IA <b id="bD">0</b></span></div>
+<p class="foot">Tire sur la grille de l'IA (en haut). Ta flotte, placée au hasard, est en bas. Quand l'IA touche un bateau, elle cherche autour.</p>
+<p class="mini2">Grille de l'IA</p>
+<div class="nav" id="navIa"></div>
+<p class="mini2">Ta flotte</p>
+<div class="nav petit" id="navMoi"></div>
+<p class="expl" id="bMsg" style="text-align:center"></p>
+<div class="ctl" style="justify-content:center"><button id="bNouv" type="button">Nouvelle partie</button></div>
+</div>
+
+<div class="card panneau" id="p-serp" hidden>
+<div class="top"><h2>Train serpent</h2><span>Voyageurs <b id="sScore">0</b> · Record <b id="sBest">0</b></span></div>
+<p class="foot">Ramasse les voyageurs pour allonger ton train, sans toucher les bords ni tes wagons. Glisse ou utilise les flèches.</p>
+<canvas id="serpent" width="400" height="400" tabindex="0"></canvas>
+<div class="croix"><span></span><button type="button" data-d="h" aria-label="Haut">▲</button><span></span><button type="button" data-d="g" aria-label="Gauche">◀</button><button type="button" id="sGo">Go</button><button type="button" data-d="d" aria-label="Droite">▶</button><span></span><button type="button" data-d="b" aria-label="Bas">▼</button><span></span></div>
+</div>
+</div>
+</section>
+
 <script>
 {
 const $=i=>document.getElementById(i);
-const R=95,C=120,Y=125,MAXV=350,a=t=>Math.PI*(1-t);
-let g=`<defs><linearGradient id="gv" x1="0" x2="1"><stop offset="0" stop-color="#5fc2b3"/><stop offset=".7" stop-color="#ffd166"/><stop offset="1" stop-color="#ff6b4a"/></linearGradient></defs>`;
-g+=`<path d="M${C-R} ${Y} A${R} ${R} 0 0 1 ${C+R} ${Y}" fill="none" stroke="rgba(255,255,255,.15)" stroke-width="12" stroke-linecap="round"/><path id="arc" fill="none" stroke="url(#gv)" stroke-width="12" stroke-linecap="round"/>`;
-for(let k=0;k<=7;k++){const t=k/7,c=Math.cos(a(t)),s=Math.sin(a(t));g+=`<line x1="${C+(R-14)*c}" y1="${Y-(R-14)*s}" x2="${C+(R-22)*c}" y2="${Y-(R-22)*s}" stroke="#bcd6d4" stroke-width="2"/><text x="${C+(R-36)*c}" y="${Y-(R-36)*s+4}" fill="#bcd6d4" font-size="11" text-anchor="middle">${k*50}</text>`}
-g+=`<g id="aig" style="transform-origin:${C}px ${Y}px"><path d="M${C-74} ${Y} L${C} ${Y-4} L${C} ${Y+4}Z" fill="#ff6b4a"/></g><circle cx="${C}" cy="${Y}" r="8" fill="#ffd166"/>`;
-$('cad').innerHTML=g;
-function aff(v){
- const f=Math.min(Math.max(v,0),MAXV)/MAXV;
- $('aig').style.transform=`rotate(${(f*180).toFixed(1)}deg)`;
- $('arc').setAttribute('d',f>0.001?`M${C-R} ${Y} A${R} ${R} 0 0 1 ${(C+R*Math.cos(a(f))).toFixed(1)} ${(Y-R*Math.sin(a(f))).toFixed(1)}`:'');
- $('v').textContent=Math.round(v);
+const S={get(k,d){try{const v=localStorage.getItem('trajet-'+k);return v?JSON.parse(v):d}catch(e){return d}},set(k,v){try{localStorage.setItem('trajet-'+k,JSON.stringify(v))}catch(e){}}};
+
+/* ---------- Trajet temps réel (SNCF : SIRI pour les gares, GTFS-RT pour les mises à jour) ---------- */
+const SIRI='https://proxy.transport.data.gouv.fr/resource/sncf-siri-lite-estimated-timetable';
+const GTFS='https://proxy.transport.data.gouv.fr/resource/sncf-gtfs-rt-trip-updates';
+let num=S.get('num',''),arrets=S.get('arrets',null),majRT=S.get('majRT',0);
+$('num').value=num;
+const hm=t=>{const d=new Date(t);return String(d.getHours()).padStart(2,'0')+'h'+String(d.getMinutes()).padStart(2,'0')};
+const dur=ms=>{let m=Math.max(0,Math.round(ms/60000));return m>=60?Math.floor(m/60)+' h '+String(m%60).padStart(2,'0'):m+' min'};
+const ajd=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
+
+async function lit(url,binaire){
+ const r=await fetch(url,{cache:'no-store'});if(!r.ok)throw new Error('HTTP '+r.status);
+ const rd=r.body.getReader(),parts=[];let n=0;
+ for(;;){const{done,value}=await rd.read();if(done)break;parts.push(value);n+=value.length;if(!binaire)$('charge').textContent='Chargement des gares… '+(n/1048576).toFixed(1)+' Mo'}
+ const u=new Uint8Array(n);let o=0;for(const p of parts){u.set(p,o);o+=p.length}
+ return binaire?u:new TextDecoder().decode(u);
 }
-aff(0);
-const hav=(p,q)=>{const r=x=>x*Math.PI/180,d1=r(q.lat-p.lat),d2=r(q.lon-p.lon),h=Math.sin(d1/2)**2+Math.cos(r(p.lat))*Math.cos(r(q.lat))*Math.sin(d2/2)**2;return 12742000*Math.asin(Math.sqrt(h))};
-let st={max:0,dist:0,tMove:0},prev=null,id=null,wl=null,lisse=null;
-function raz(){st={max:0,dist:0,tMove:0};prev=null;['max','moy','dist'].forEach(k=>$(k).textContent='0')}
-function pos(p){
- const c=p.coords,now={lat:c.latitude,lon:c.longitude,t:p.timestamp,acc:c.accuracy};
- let v=null;
- if(c.speed!=null&&!isNaN(c.speed))v=c.speed*3.6;
- if(prev&&now.acc<80){
-  const dt=(now.t-prev.t)/1000,d=hav(prev,now);
-  if(dt>0){ if(v==null&&dt>=1)v=d/dt*3.6;
-   if(d/dt*3.6<400){st.dist+=d; if(d/dt>1){st.tMove+=dt}} }
+async function chargeTrain(n){
+ $('charge').textContent='Chargement des gares…';
+ try{
+  const xml=new DOMParser().parseFromString(await lit(SIRI),'text/xml');
+  const tx=(e,t)=>{const x=e.getElementsByTagName(t)[0];return x?x.textContent:''};
+  let best=null;
+  for(const j of xml.getElementsByTagName('EstimatedVehicleJourney')){
+   if(![...j.getElementsByTagName('TrainNumberRef')].some(x=>x.textContent.trim()===n))continue;
+   if(!best||tx(j,'DataFrameRef')===ajd())best=j;
+  }
+  if(!best){$('charge').textContent='Train '+n+' introuvable dans le flux SNCF du moment.';return}
+  const calls=[...best.getElementsByTagName('RecordedCall'),...best.getElementsByTagName('EstimatedCall')];
+  arrets=calls.map(c=>{const t=k=>{const v=tx(c,k);return v?Date.parse(v):null};
+   const aa=t('AimedArrivalTime'),ad=t('AimedDepartureTime');
+   return{n:tx(c,'StopPointName').replace(' - Hall 1 & 2','').replace(' Hall 1 & 2',''),uic:tx(c,'StopPointRef').replace(/\D/g,'').slice(-8),aa:aa??ad,ad:ad??aa,ea:t('ExpectedArrivalTime')??aa??ad,ed:t('ExpectedDepartureTime')??ad??aa,ann:tx(c,'ArrivalStatus')==='cancelled'||tx(c,'DepartureStatus')==='cancelled'}});
+  num=n;majRT=Date.now();S.set('num',n);S.set('arrets',arrets);S.set('majRT',majRT);
+  $('charge').textContent='';maj();
+ }catch(e){$('charge').textContent='Impossible de joindre la SNCF ('+e.message+'). Réessaie dans un instant.'}
+}
+/* Décodeur protobuf minimal pour GTFS-RT */
+function rt(u){
+ const vi=p=>{let r=0n,s=0n,b;do{b=u[p++];r|=BigInt(b&127)<<s;s+=7n}while(b&128);return[r,p]};
+ const msg=(s,e)=>{const o={};while(s<e){let[k,p]=vi(s);const f=Number(k>>3n),w=Number(k&7n);let v=null;
+  if(w===0)[v,p]=vi(p);else if(w===2){let l;[l,p]=vi(p);l=Number(l);v=[p,p+l];p+=l}else if(w===1)p+=8;else if(w===5)p+=4;else break;
+  (o[f]||(o[f]=[])).push(v);s=p}return o};
+ const str=r=>new TextDecoder().decode(u.subarray(r[0],r[1]));
+ const sig=v=>Number(v>=2n**63n?v-2n**64n:v);
+ const root=msg(0,u.length),cle='SN'+num+'F',jour=ajd().replace(/-/g,'');
+ let res=null;
+ for(const en of root[2]||[]){
+  const e=msg(...en);if(!e[3])continue;
+  const tu=msg(...e[3][0]);if(!tu[1])continue;
+  const tr=msg(...tu[1][0]);const id=tr[1]?str(tr[1][0]):'';
+  if(!id.includes(cle))continue;
+  if(tr[3]&&str(tr[3][0])!==jour)continue;
+  res=(tu[2]||[]).map(x=>{const s=msg(...x),ev=k=>{if(!s[k])return null;const m=msg(...s[k][0]);return{t:m[2]?Number(m[2][0])*1000:null,d:m[1]?sig(m[1][0])*1000:null}};
+   return{uic:s[4]?str(s[4][0]).replace(/\D/g,'').slice(-8):'',a:ev(2),d:ev(3),skip:s[5]&&Number(s[5][0])===1}});
+  break;
  }
- if(now.acc<80||!prev)prev=now;
- if(v==null)return;
- lisse=lisse==null?v:lisse*.5+v*.5;
- aff(lisse);
- if(lisse>st.max&&now.acc<50)st.max=lisse;
- $('max').textContent=Math.round(st.max);
- $('dist').textContent=(st.dist/1000).toFixed(1);
- $('moy').textContent=st.tMove>0?Math.round(st.dist/st.tMove*3.6):0;
- $('etat').textContent='GPS actif · précision ±'+Math.round(c.accuracy)+' m · '+new Date(p.timestamp).toLocaleTimeString('fr-FR');
+ return res;
 }
-function err(e){$('etat').textContent=e.code===1?'Localisation refusée : autorise-la dans les réglages du navigateur pour ce site.':'Pas de signal GPS pour l’instant ('+e.message+'). Rapproche le téléphone de la vitre.'}
-async function go(){
- if(!('geolocation' in navigator)){$('etat').textContent='Ce navigateur ne donne pas accès au GPS.';return}
- if(id!=null){navigator.geolocation.clearWatch(id);id=null;$('go').textContent='Démarrer le GPS';$('etat').textContent='GPS arrêté.';try{wl&&wl.release()}catch(e){}return}
- $('etat').textContent='Recherche du signal GPS…';
- id=navigator.geolocation.watchPosition(pos,err,{enableHighAccuracy:true,maximumAge:0,timeout:20000});
- $('go').textContent='Arrêter';
- try{wl=await navigator.wakeLock.request('screen')}catch(e){}
+async function actualise(){
+ if(!num||!arrets)return;
+ try{
+  const maj2=rt(await lit(GTFS,true));
+  if(maj2){for(const m of maj2){const a=arrets.find(x=>x.uic===m.uic);if(!a)continue;
+   if(m.a)a.ea=m.a.t??(a.aa+(m.a.d||0));if(m.d)a.ed=m.d.t??(a.ad+(m.d.d||0));a.ann=!!m.skip}
+   majRT=Date.now();S.set('arrets',arrets);S.set('majRT',majRT)}
+ }catch(e){}
+ maj();
 }
-document.addEventListener('visibilitychange',async()=>{if(id!=null&&document.visibilityState==='visible'){try{wl=await navigator.wakeLock.request('screen')}catch(e){}}});
-$('go').onclick=go;$('raz').onclick=raz;
+$('fTrain').addEventListener('submit',e=>{e.preventDefault();const n=$('num').value.trim().replace(/\D/g,'');if(n)chargeTrain(n)});
+
+function dessine(pos,X){
+ const y=110;let s=`<defs><linearGradient id="g" x1="0" x2="1"><stop offset="0" stop-color="#ffd166"/><stop offset="1" stop-color="#ff6b4a"/></linearGradient></defs>`;
+ s+=`<line x1="40" y1="${y}" x2="960" y2="${y}" stroke="rgba(255,255,255,.22)" stroke-width="8" stroke-linecap="round"/><line x1="40" y1="${y}" x2="${pos}" y2="${y}" stroke="url(#g)" stroke-width="8" stroke-linecap="round"/>`;
+ arrets.forEach((a,i)=>{const x=X[i],up=i%2===0,anc=i===0?'start':i===arrets.length-1?'end':'middle',nom=a.n.length>14&&i&&i<arrets.length-1?a.n.split(/[ -]/)[0]:a.n;
+  s+=`<circle cx="${x}" cy="${y}" r="9" fill="#0e3b43" stroke="${a.ann?'#ff6b4a':'#fff'}" stroke-width="3"/>`;
+  s+=`<text x="${x}" y="${up?y-26:y+38}" fill="#eef6f5" font-size="19" font-weight="600" text-anchor="${anc}"></text>`;
+  s+=`<text x="${x}" y="${up?y-50:y+60}" fill="${a.ea-a.aa>60000||a.ed-a.ad>60000?'#ffd166':'#bcd6d4'}" font-size="16" text-anchor="${anc}">${hm(i?a.ea:a.ed)}</text>`;});
+ s+=`<g id="train" style="transform:translate(${pos}px,${y}px)"><rect x="-34" y="-17" width="64" height="26" rx="12" fill="#ff6b4a"/><path d="M30 -17 q16 0 20 22 h-20z" fill="#ff6b4a"/><rect x="-26" y="-11" width="12" height="9" rx="2" fill="#0e3b43"/><rect x="-10" y="-11" width="12" height="9" rx="2" fill="#0e3b43"/><rect x="6" y="-11" width="12" height="9" rx="2" fill="#0e3b43"/><path d="M33 -12 q8 1 12 12 h-12z" fill="#0e3b43"/><rect x="-34" y="9" width="84" height="4" rx="2" fill="#ffd166"/></g>`;
+ $('ligne').innerHTML=s;
+ const noms=arrets.map(a=>a.n.split(' ')[0]);
+ [...$('ligne').querySelectorAll('text')].filter((_,k)=>k%2===0).forEach((t,i)=>t.textContent=noms[i]);
+}
+function maj(){
+ if(!arrets){$('ligne').innerHTML='';return}
+ const now=Date.now(),A=arrets,L=A.length,t0=A[0].ad,t1=A[L-1].aa;
+ const X=A.map(a=>40+((a.aa-t0)/(t1-t0||1))*920);
+ const fin=A[L-1].ea;let pos=X[0],next=1,txt='';
+ if(now<A[0].ed){pos=X[0];next=0;txt='départ dans '+dur(A[0].ed-now)}
+ else if(now>=fin){pos=X[L-1];next=-1}
+ else for(let i=0;i<L-1;i++){
+  if(now<A[i].ed){pos=X[i];next=i;txt='en gare, départ dans '+dur(A[i].ed-now);break}
+  if(now<A[i+1].ea){pos=X[i]+(now-A[i].ed)/(A[i+1].ea-A[i].ed)*(X[i+1]-X[i]);next=i+1;txt='dans '+dur(A[i+1].ea-now);break}
+ }
+ const r=Math.round((fin-A[L-1].aa)/60000);
+ $('titre').textContent=A[0].n.split(' ')[0]+' → '+A[L-1].n.split(' ')[0];
+ $('sous').textContent='Train '+num+' · arrivée prévue à '+hm(A[L-1].aa)+(r>0?', annoncée à '+hm(fin):'');
+ $('reste').textContent=now>=fin?'Arrivé':dur(fin-now);
+ $('arr').textContent=hm(fin);$('arrL').textContent=r>0?'au lieu de '+hm(A[L-1].aa):'à l’heure';
+ $('proch').textContent=next<0?'–':A[next].n.split(' - ')[0];$('prochL').textContent=next<0?'terminus atteint':txt;
+ $('ret').textContent=r>0?'+'+r+' min':'0 min';
+ $('majTxt').textContent='Données temps réel SNCF (transport.data.gouv.fr), mises à jour à '+hm(majRT)+'. Actualisation toutes les 2 minutes.';
+ dessine(pos,X);
+}
+maj();setInterval(maj,15000);
+{const h=location.hash.replace(/\D/g,'');if(h&&h!==num){$('num').value=h;chargeTrain(h)}else if(num&&arrets)actualise()}
+setInterval(actualise,120000);
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&Date.now()-majRT>90000)actualise()});
+
+/* ---------- Compteur GPS ---------- */
+{
+ const R=95,C=120,Y=125,MV=350,a=t=>Math.PI*(1-t);
+ let g=`<defs><linearGradient id="gv" x1="0" x2="1"><stop offset="0" stop-color="#5fc2b3"/><stop offset=".7" stop-color="#ffd166"/><stop offset="1" stop-color="#ff6b4a"/></linearGradient></defs><path d="M${C-R} ${Y} A${R} ${R} 0 0 1 ${C+R} ${Y}" fill="none" stroke="rgba(255,255,255,.15)" stroke-width="12" stroke-linecap="round"/><path id="arcv" fill="none" stroke="url(#gv)" stroke-width="12" stroke-linecap="round"/>`;
+ for(let k=0;k<=7;k++){const t=k/7,c=Math.cos(a(t)),s=Math.sin(a(t));g+=`<line x1="${C+(R-14)*c}" y1="${Y-(R-14)*s}" x2="${C+(R-22)*c}" y2="${Y-(R-22)*s}" stroke="#bcd6d4" stroke-width="2"/><text x="${C+(R-38)*c}" y="${Y-(R-38)*s+4}" fill="#bcd6d4" font-size="11" text-anchor="middle">${k*50}</text>`}
+ g+=`<g id="aig" style="transform-origin:${C}px ${Y}px"><path d="M${C-74} ${Y} L${C} ${Y-4} L${C} ${Y+4}Z" fill="#ff6b4a"/></g><circle cx="${C}" cy="${Y}" r="8" fill="#ffd166"/>`;
+ $('cadran').innerHTML=g;
+ const aff=v=>{const f=Math.min(Math.max(v,0),MV)/MV;$('aig').style.transform=`rotate(${(f*180).toFixed(1)}deg)`;$('arcv').setAttribute('d',f>.001?`M${C-R} ${Y} A${R} ${R} 0 0 1 ${(C+R*Math.cos(a(f))).toFixed(1)} ${(Y-R*Math.sin(a(f))).toFixed(1)}`:'');$('vit').textContent=Math.round(v)};
+ aff(0);
+ const hav=(p,q)=>{const r=x=>x*Math.PI/180,d1=r(q.lat-p.lat),d2=r(q.lon-p.lon),h=Math.sin(d1/2)**2+Math.cos(r(p.lat))*Math.cos(r(q.lat))*Math.sin(d2/2)**2;return 12742000*Math.asin(Math.sqrt(h))};
+ let st={max:0,dist:0,tm:0},prev=null,id=null,wl=null,lis=null;
+ const raz=()=>{st={max:0,dist:0,tm:0};prev=null;['vmax','vmoy','vdist'].forEach(k=>$(k).textContent='0')};
+ function pos(p){const c=p.coords,now={lat:c.latitude,lon:c.longitude,t:p.timestamp,acc:c.accuracy};let v=null;
+  if(c.speed!=null&&!isNaN(c.speed))v=c.speed*3.6;
+  if(prev&&now.acc<80){const dt=(now.t-prev.t)/1000,d=hav(prev,now);if(dt>0){if(v==null&&dt>=1)v=d/dt*3.6;if(d/dt*3.6<400){st.dist+=d;if(d/dt>1)st.tm+=dt}}}
+  if(now.acc<80||!prev)prev=now;
+  $('gpsEtat').textContent='GPS actif · précision ±'+Math.round(c.accuracy)+' m';
+  window.surPos&&window.surPos(c.latitude,c.longitude,c.heading,c.accuracy);
+  if(v==null)return;lis=lis==null?v:lis*.5+v*.5;aff(lis);
+  if(lis>st.max&&now.acc<50)st.max=lis;
+  $('vmax').textContent=Math.round(st.max);$('vdist').textContent=(st.dist/1000).toFixed(1);$('vmoy').textContent=st.tm>0?Math.round(st.dist/st.tm*3.6):0}
+ function err(e){$('gpsEtat').textContent=e.code===1?'Localisation refusée : autorise-la dans les réglages du site (icône à gauche de l’adresse).':'Pas de signal GPS pour l’instant. Rapproche le téléphone de la vitre.'}
+ window.demarreGps=()=>{if(id==null)$('gps').click()};
+ $('gps').onclick=async()=>{
+  if(!('geolocation' in navigator)){$('gpsEtat').textContent='Pas d’accès au GPS dans ce navigateur.';return}
+  if(id!=null){navigator.geolocation.clearWatch(id);id=null;$('gps').textContent='Démarrer le GPS';$('gpsEtat').textContent='GPS arrêté.';try{wl&&wl.release()}catch(e){}return}
+  $('gpsEtat').textContent='Recherche du signal GPS…';
+  id=navigator.geolocation.watchPosition(pos,err,{enableHighAccuracy:true,maximumAge:0,timeout:20000});
+  $('gps').textContent='Arrêter';try{wl=await navigator.wakeLock.request('screen')}catch(e){}
+ };
+ $('gpsRaz').onclick=raz;
+ document.addEventListener('visibilitychange',async()=>{if(id!=null&&document.visibilityState==='visible'){try{wl=await navigator.wakeLock.request('screen')}catch(e){}}});
+}
+
+/* ---------- Carte 3D (MapLibre + OpenFreeMap + relief) ---------- */
+{
+ let map=null,marq=null,trace=S.get('trace',[]),dernier=null,prete=false,attente=null;
+ const cap=(a,b)=>{const r=x=>x*Math.PI/180,y=Math.sin(r(b[0]-a[0]))*Math.cos(r(b[1])),x=Math.cos(r(a[1]))*Math.sin(r(b[1]))-Math.sin(r(a[1]))*Math.cos(r(b[1]))*Math.cos(r(b[0]-a[0]));return(Math.atan2(y,x)*180/Math.PI+360)%360};
+ function charge(cb){if(window.maplibregl)return cb();const s=document.createElement('script');s.src='https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js';s.onload=cb;s.onerror=()=>{$('carteGo').textContent='Carte indisponible (réseau)'};document.head.appendChild(s)}
+ function init(centre){
+  map=new maplibregl.Map({container:'carte',style:'https://tiles.openfreemap.org/styles/liberty',center:centre,zoom:13,pitch:65,bearing:0,maxPitch:80,attributionControl:{compact:true}});
+  map.on('load',()=>{
+   map.addSource('dem',{type:'raster-dem',tiles:['https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png'],encoding:'terrarium',tileSize:256,maxzoom:14});
+   map.setTerrain({source:'dem',exaggeration:1.6});
+   try{map.setSky({'sky-color':'#071a24','horizon-color':'#15525c','fog-color':'#0e3b43','sky-horizon-blend':.6,'horizon-fog-blend':.6,'fog-ground-blend':.4})}catch(e){}
+   map.addSource('trace',{type:'geojson',data:{type:'Feature',geometry:{type:'LineString',coordinates:trace}}});
+   map.addLayer({id:'trace',type:'line',source:'trace',paint:{'line-color':'#ff6b4a','line-width':5,'line-opacity':.9},layout:{'line-cap':'round','line-join':'round'}});
+   prete=true;if(attente){bouge(...attente);attente=null}
+  });
+  const el=document.createElement('div');el.innerHTML='<div class="pulse"></div><div class="tgv"></div>';el.style.position='relative';
+  marq=new maplibregl.Marker({element:el,rotationAlignment:'map',pitchAlignment:'map'}).setLngLat(centre).addTo(map);
+ }
+ function bouge(lon,lat,cp){
+  const p=[lon,lat];
+  if(!dernier||Math.hypot(p[0]-dernier[0],p[1]-dernier[1])>0.00015){trace.push(p);if(trace.length>3000)trace.shift();S.set('trace',trace)}
+  let b=cp;if((b==null||isNaN(b))&&dernier)b=cap(dernier,p);
+  dernier=p;
+  marq.setLngLat(p);if(b!=null&&!isNaN(b))marq.setRotation(b-90);
+  if(!prete){attente=[lon,lat,cp];return}
+  map.getSource('trace').setData({type:'Feature',geometry:{type:'LineString',coordinates:trace}});
+  map.easeTo({center:p,bearing:b!=null&&!isNaN(b)?b:map.getBearing(),duration:1000,easing:t=>t});
+ }
+ window.surPos=(lat,lon,cp,acc)=>{
+  if(acc>150)return;
+  if(!map){charge(()=>{if(!map){try{init([lon,lat]);$('carteGo').hidden=true}catch(e){$('carteGo').textContent='Carte 3D impossible sur cet appareil';return}}bouge(lon,lat,cp)});return}
+  bouge(lon,lat,cp);
+ };
+ $('carteGo').onclick=()=>{$('carteGo').textContent='Recherche de ta position GPS…';window.demarreGps()};
+}
+
+/* ---------- Quiz ---------- */
+const Q=[
+ ['Quel est le surnom de Toulouse ?',['La Ville rose','La Ville lumière','La Cité des papes','La Belle endormie'],0,'Ses façades en brique de terre cuite lui valent ce surnom.'],
+ ['Le canal du Midi relie Toulouse à…',['Sète','Marseille','Bordeaux','Perpignan'],0,'Le canal du Midi va de Toulouse à l’étang de Thau, près de Sète. Il est inscrit à l’UNESCO depuis 1996.'],
+ ['Quel peintre est né à Montauban ?',['Ingres','Monet','Toulouse-Lautrec','Cézanne'],0,'Jean-Auguste-Dominique Ingres y est né en 1780 ; un musée porte son nom.'],
+ ['Agen est surtout célèbre pour ses…',['Pruneaux','Macarons','Calissons','Bêtises'],0,'Le pruneau d’Agen est une IGP.'],
+ ['Quel fleuve passe à Toulouse, Agen et Bordeaux ?',['La Garonne','La Dordogne','La Loire','Le Lot'],0,'La Garonne relie les trois villes du trajet avant de rejoindre la Gironde.'],
+ ['Quel festival rend Angoulême célèbre chaque hiver ?',['Le festival de la bande dessinée','Le festival du film','Les Vieilles Charrues','Le Printemps de Bourges'],0,'Le Festival international de la bande dessinée a lieu fin janvier.'],
+ ['Près d’Angoulême, la Charente est réputée pour…',['Le cognac','Le champagne','Le calvados','L’armagnac'],0,'Cognac est en Charente ; l’armagnac, lui, vient du Gers.'],
+ ['À quelle vitesse maximale roule un TGV sur la LGV Bordeaux – Tours ?',['320 km/h','250 km/h','280 km/h','360 km/h'],0,'La LGV Sud Europe Atlantique, ouverte en 2017, est parcourue jusqu’à 320 km/h.'],
+ ['Quel est le record du monde de vitesse sur rail établi par un TGV en 2007 ?',['574,8 km/h','515,3 km/h','603 km/h','480 km/h'],0,'Record établi le 3 avril 2007 sur la LGV Est.'],
+ ['Quel accident célèbre a eu lieu à la gare Montparnasse en 1895 ?',['Une locomotive a traversé la façade','Un incendie a détruit les quais','Un pont s’est effondré','Un train a déraillé dans la Seine'],0,'La photo de la locomotive tombée sur la place est restée célèbre.'],
+ ['En quelle année OUIGO a-t-il lancé ses premiers trains ?',['2013','2008','2017','2020'],0,'Les premiers OUIGO ont roulé en avril 2013.'],
+ ['Quel monument bordelais se reflète dans le Miroir d’eau ?',['La place de la Bourse','La cathédrale Saint-André','Le Grand-Théâtre','La Cité du Vin'],0,'Le Miroir d’eau fait face à la place de la Bourse, sur les quais.']
+];
+let ordre=S.get('qOrdre',null),qi=S.get('qi',0),bons=S.get('qBons',0),rep=0;
+if(!ordre||ordre.length!==Q.length){ordre=Q.map((_,i)=>i).sort(()=>Math.random()-.5);qi=0;bons=0}
+function question(){
+ rep=0;
+ if(qi>=Q.length){$('qNum').textContent='';$('qTxt').textContent='Terminé : '+bons+' / '+Q.length+' !';if(bons>=9)fete();$('qOpts').innerHTML='';$('qExpl').textContent='Appuie sur le bouton pour rejouer, dans un autre ordre.';$('qNext').textContent='Rejouer';$('qScore').textContent='';return}
+ const [txt,opts,ok]=Q[ordre[qi]];
+ const m=opts.map((o,i)=>[o,i===ok]).sort(()=>Math.random()-.5);
+ $('qNum').textContent='Question '+(qi+1)+' sur '+Q.length;
+ $('qScore').textContent=bons+' bonne'+(bons>1?'s':'')+' réponse'+(bons>1?'s':'');
+ $('qTxt').textContent=txt;$('qExpl').textContent='';$('qNext').textContent='Question suivante';
+ $('qOpts').innerHTML=m.map((o,i)=>`<button type="button" data-ok="${o[1]?1:0}">${o[0]}</button>`).join('');
+ [...$('qOpts').children].forEach(b=>b.onclick=()=>{
+  if(rep)return;rep=1;
+  const ok=b.dataset.ok==='1';if(ok)bons++;
+  [...$('qOpts').children].forEach(x=>{if(x.dataset.ok==='1')x.classList.add('ok')});
+  if(!ok)b.classList.add('ko');
+  $('qExpl').textContent=(ok?'Bien vu. ':'Raté. ')+Q[ordre[qi]][3];
+  $('qScore').textContent=bons+' bonne'+(bons>1?'s':'')+' réponse'+(bons>1?'s':'');
+  qi++;S.set('qi',qi);S.set('qBons',bons);
+ });
+}
+$('qNext').onclick=()=>{
+ if(qi>=Q.length){ordre=Q.map((_,i)=>i).sort(()=>Math.random()-.5);qi=0;bons=0}
+ else if(!rep){qi++}
+ S.set('qOrdre',ordre);S.set('qi',qi);S.set('qBons',bons);question();
+};
+S.set('qOrdre',ordre);question();
+
+/* ---------- 2048 ---------- */
+const coul={2:'#eef3f2',4:'#d9ecea',8:'#ffd166',16:'#ffb84d',32:'#ff8f5a',64:'#ff6b4a',128:'#f4e285',256:'#f2d45c',512:'#efc53a',1024:'#8fd3c8',2048:'#5fc2b3'};
+let g=S.get('grille',null),score=S.get('score',0),best=S.get('best',0);
+function ajoute(){const v=[];g.forEach((x,i)=>{if(!x)v.push(i)});if(v.length)g[v[Math.floor(Math.random()*v.length)]]=Math.random()<.9?2:4}
+function neuf(){g=Array(16).fill(0);score=0;ajoute();ajoute();$('fin').textContent='';rend()}
+function rend(){
+ $('plateau').innerHTML=g.map(v=>`<div style="${v?'background:'+(coul[v]||'#3fa796')+';color:'+(v>=1024&&v<=2048||v>2048?'#0e3b43':'#13262b'):''}">${v||''}</div>`).join('');
+ $('score').textContent=score;if(score>best){best=score;S.set('best',best)}$('best').textContent=best;
+ S.set('grille',g);S.set('score',score);
+}
+function glisse(dir){
+ let bouge=false;
+ for(let a=0;a<4;a++){
+  const idx=[0,1,2,3].map(b=>dir==='g'?a*4+b:dir==='d'?a*4+3-b:dir==='h'?b*4+a:(3-b)*4+a);
+  const l=idx.map(i=>g[i]).filter(Boolean),r=[];
+  for(let i=0;i<l.length;i++){if(l[i]===l[i+1]){r.push(l[i]*2);score+=l[i]*2;i++}else r.push(l[i])}
+  while(r.length<4)r.push(0);
+  idx.forEach((i,k)=>{if(g[i]!==r[k])bouge=true;g[i]=r[k]});
+ }
+ if(bouge){ajoute();rend();if(g.includes(2048)&&!S.get('gagne',false)){S.set('gagne',true);$('fin').textContent='2048 atteint !';fete()}if(perdu())$('fin').textContent='Plus de coup possible.'}
+}
+function perdu(){if(g.includes(0))return false;for(let i=0;i<16;i++){if(i%4<3&&g[i]===g[i+1])return false;if(i<12&&g[i]===g[i+4])return false}return true}
+addEventListener('keydown',e=>{const m={ArrowLeft:'g',ArrowRight:'d',ArrowUp:'h',ArrowDown:'b'}[e.key];if(m&&document.activeElement===$('plateau')){e.preventDefault();glisse(m)}});
+let sx,sy;
+$('plateau').addEventListener('pointerdown',e=>{sx=e.clientX;sy=e.clientY;$('plateau').focus()});
+$('plateau').addEventListener('pointerup',e=>{if(sx==null)return;const dx=e.clientX-sx,dy=e.clientY-sy;sx=null;if(Math.max(Math.abs(dx),Math.abs(dy))<25)return;glisse(Math.abs(dx)>Math.abs(dy)?(dx>0?'d':'g'):(dy>0?'b':'h'))});
+$('nouv').onclick=()=>{S.set('gagne',false);neuf()};
+if(!g||g.length!==16)neuf();else rend();
+
+/* ---------- Confettis ---------- */
+function fete(){
+ if(matchMedia('(prefers-reduced-motion: reduce)').matches)return;
+ const c=['#ff6b4a','#ffd166','#5fc2b3','#fff','#1f9d6b'];
+ for(let i=0;i<60;i++){const d=document.createElement('i');d.className='conf';d.style.left=Math.random()*100+'vw';d.style.background=c[i%c.length];d.style.animationDelay=Math.random()*.6+'s';d.style.animationDuration=1.6+Math.random()*1.4+'s';document.body.appendChild(d);setTimeout(()=>d.remove(),3800)}
+}
+
+/* ---------- Paysage de nuit ---------- */
+{
+ const r=(a,b)=>a+Math.random()*(b-a);
+ let et='';for(let i=0;i<90;i++)et+=`<circle class="${i%3?'':'scint'}" style="animation-delay:${r(0,3).toFixed(1)}s" cx="${r(0,2000).toFixed(0)}" cy="${r(0,260).toFixed(0)}" r="${r(.6,1.8).toFixed(1)}" fill="#fff"/>`;
+ const col=(y,amp,n,seed)=>{let d=`M0 ${y}`;for(let i=0;i<=n;i++){const x=i*2000/n;d+=` Q${x-1000/n} ${y-amp*(.4+((i*seed)%7)/7)} ${x} ${y}`}return d+' V600 H0Z'};
+ // deux moitiés identiques pour un défilement sans couture
+ const dbl=f=>f(0)+f(1000);
+ const maisons=o=>{let h='';for(let i=0;i<14;i++){const x=o+i*72+((i*37)%30),w=18+(i*13)%14,hh=12+(i*7)%12;h+=`<rect x="${x}" y="${470-hh}" width="${w}" height="${hh}" fill="#0a2329"/>`;if(i%3!==1)h+=`<rect x="${x+5}" y="${470-hh+4}" width="5" height="4" fill="#ffd166"/>`}return h};
+ const poteaux=o=>{let h='';for(let i=0;i<5;i++){const x=o+i*200+40;h+=`<rect x="${x}" y="380" width="5" height="220" fill="#06161b"/><rect x="${x-18}" y="384" width="40" height="4" fill="#06161b"/>`}return h};
+ $('paysage').innerHTML=`<div class="lune"></div>
+ <svg class="etoiles" viewBox="0 0 2000 600" preserveAspectRatio="none" style="width:100%">${et}</svg>
+ <svg class="loin" viewBox="0 0 2000 600" preserveAspectRatio="none"><path d="${col(470,90,8,3)}" fill="#0f3a45" opacity=".55"/></svg>
+ <svg class="mid" viewBox="0 0 2000 600" preserveAspectRatio="none"><path d="${col(500,60,12,5)}" fill="#0b2c34"/>${dbl(maisons)}</svg>
+ <svg class="pres" viewBox="0 0 2000 600" preserveAspectRatio="none"><line x1="0" y1="392" x2="2000" y2="392" stroke="#06161b" stroke-width="1.5"/>${dbl(poteaux)}<rect y="560" width="2000" height="40" fill="#06161b"/></svg>`;
+}
+
+/* ---------- Onglets ---------- */
+const tabs=[...$('tabs').children];
+function onglet(id){tabs.forEach(t=>t.setAttribute('aria-selected',t.dataset.p===id));document.querySelectorAll('.panneau').forEach(p=>p.hidden=p.id!=='p-'+id);S.set('onglet',id);if(id!=='serp')stopSerp()}
+tabs.forEach(t=>t.onclick=()=>onglet(t.dataset.p));
+
+/* ---------- Mémoire ---------- */
+const gares=['Toulouse','Montauban','Agen','Bordeaux','Angoulême','Paris','Poitiers','Tours'];
+let mCartes=[],mVus=[],mCoups=0,mBloc=false,mBest=S.get('mBest',null);
+function mNouv(){mCartes=[...gares,...gares].sort(()=>Math.random()-.5);mVus=[];mCoups=0;mBloc=false;$('mCoups').textContent=0;$('mFin').textContent='';
+ $('memo').innerHTML=mCartes.map((g,i)=>`<button type="button" class="carte" data-i="${i}" aria-label="Carte ${i+1}"><span class="dos">?</span><span class="face">${g}</span></button>`).join('');
+ [...$('memo').children].forEach(c=>c.onclick=()=>mClic(c));$('mBest').textContent=mBest??'–'}
+function mClic(c){
+ if(mBloc||c.classList.contains('vu'))return;
+ c.classList.add('vu');mVus.push(c);
+ if(mVus.length<2)return;
+ mCoups++;$('mCoups').textContent=mCoups;
+ const[a,b]=mVus;mVus=[];
+ if(mCartes[a.dataset.i]===mCartes[b.dataset.i]){a.classList.add('ok');b.classList.add('ok');
+  if(document.querySelectorAll('.carte.ok').length===16){$('mFin').textContent='Bravo, '+mCoups+' coups !';if(mBest===null||mCoups<mBest){mBest=mCoups;S.set('mBest',mBest);$('mBest').textContent=mBest}fete()}}
+ else{mBloc=true;setTimeout(()=>{a.classList.remove('vu');b.classList.remove('vu');mBloc=false},800)}
+}
+$('mNouv').onclick=mNouv;mNouv();
+
+/* ---------- Morpion ---------- */
+const L=[[0,1,2],[3,4,5],[6,7,8],[0,3,6],[1,4,7],[2,5,8],[0,4,8],[2,4,6]];
+let T=Array(9).fill(''),tFin=false,tSc=S.get('tSc',{v:0,n:0,d:0});
+const gagnant=b=>{for(const l of L)if(b[l[0]]&&b[l[0]]===b[l[1]]&&b[l[1]]===b[l[2]])return l;return null};
+function minimax(b,j){const g=gagnant(b);if(g)return{s:b[g[0]]==='O'?1:-1};if(!b.includes(''))return{s:0};
+ let best=null;b.forEach((v,i)=>{if(v)return;b[i]=j;const r=minimax(b,j==='O'?'X':'O');b[i]='';if(!best||(j==='O'?r.s>best.s:r.s<best.s))best={s:r.s,i}});return best}
+function tRend(lg){$('morpion').innerHTML=T.map((v,i)=>`<button type="button" data-i="${i}" class="${v.toLowerCase()} ${lg&&lg.includes(i)?'gagne':''}" aria-label="Case ${i+1}">${v}</button>`).join('');
+ [...$('morpion').children].forEach(c=>c.onclick=()=>tJoue(+c.dataset.i));$('tV').textContent=tSc.v;$('tN').textContent=tSc.n;$('tD').textContent=tSc.d}
+function tBilan(){const g=gagnant(T);if(g){tFin=true;if(T[g[0]]==='X'){tSc.v++;$('tMsg').textContent='Gagné ! Il n’en revient pas.';fete()}else{tSc.d++;$('tMsg').textContent='Le contrôleur gagne cette fois.'}S.set('tSc',tSc);tRend(g);return true}
+ if(!T.includes('')){tFin=true;tSc.n++;S.set('tSc',tSc);$('tMsg').textContent='Match nul.';tRend();return true}return false}
+function tJoue(i){if(tFin||T[i])return;T[i]='X';tRend();if(tBilan())return;
+ setTimeout(()=>{const libres=T.map((v,k)=>v?null:k).filter(k=>k!==null);const k=Math.random()<.2?libres[Math.floor(Math.random()*libres.length)]:minimax(T,'O').i;T[k]='O';tRend();tBilan()},350)}
+$('tNouv').onclick=()=>{T=Array(9).fill('');tFin=false;$('tMsg').textContent='À toi de commencer.';tRend()};
+$('tNouv').onclick();
+
+/* ---------- Pendu ---------- */
+const mots=['LOCOMOTIVE','CONTROLEUR','VIADUC','AIGUILLAGE','MONTPARNASSE','CATENAIRE','PANTOGRAPHE','GARONNE','CHOCOLATINE','CASSOULET','CANNELE','PRUNEAU','COMPOSTEUR','MOTRICE','VOITURE','QUAI','TUNNEL','BAGAGE','CORRESPONDANCE','TERMINUS','CAPITOLE','DORDOGNE','CHARENTE','BOGIE','SIGNAL','PASSAGER'];
+let pMot,pTrouv,pErr,pFin,pSc=S.get('pSc',{g:0,p:0});
+function pNouv(){pMot=mots[Math.floor(Math.random()*mots.length)];pTrouv=new Set();pErr=0;pFin=false;$('pMsg').textContent='';
+ $('clavier').innerHTML='ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('').map(l=>`<button type="button" data-l="${l}">${l}</button>`).join('');
+ [...$('clavier').children].forEach(b=>b.onclick=()=>pLettre(b));pRend()}
+function pRend(){$('mot').textContent=pMot.split('').map(l=>pTrouv.has(l)||pFin?l:'_').join(' ');
+ $('wagons').innerHTML=Array.from({length:7},(_,i)=>`<i class="${i<pErr?'parti':''}"></i>`).join('');$('pReste').textContent=7-pErr;$('pG').textContent=pSc.g;$('pP').textContent=pSc.p}
+function pLettre(b){if(pFin)return;b.disabled=true;const l=b.dataset.l;
+ if(pMot.includes(l))pTrouv.add(l);else pErr++;
+ if(pMot.split('').every(x=>pTrouv.has(x))){pFin=true;pSc.g++;$('pMsg').textContent='Trouvé !';fete()}
+ else if(pErr>=7){pFin=true;pSc.p++;$('pMsg').textContent='Le train est parti… c’était '+pMot+'.'}
+ S.set('pSc',pSc);pRend()}
+$('pNouv').onclick=pNouv;pNouv();
+
+/* ---------- Réflexes ---------- */
+let rEtat='repos',rT0=0,rTimer,rBest=S.get('rBest',null),rHist=[];
+$('rBest').textContent=rBest?rBest+' ms':'–';
+function rClic(){
+ if(rEtat==='repos'){rEtat='attend';$('zone').className='attend';$('zone').textContent='Attends le vert…';rTimer=setTimeout(()=>{rEtat='go';$('zone').className='go';$('zone').textContent='MAINTENANT !';rT0=performance.now()},1200+Math.random()*2800)}
+ else if(rEtat==='attend'){clearTimeout(rTimer);rEtat='repos';$('zone').className='';$('zone').textContent='Trop tôt ! Touche pour réessayer'}
+ else if(rEtat==='go'){const ms=Math.round(performance.now()-rT0);rEtat='repos';$('zone').className='';$('zone').textContent=ms+' ms · touche pour rejouer';
+  rHist.unshift(ms);rHist=rHist.slice(0,5);$('rHist').textContent='Derniers essais : '+rHist.map(x=>x+' ms').join(', ');
+  if(!rBest||ms<rBest){rBest=ms;S.set('rBest',rBest);$('rBest').textContent=ms+' ms';if(rHist.length>1)fete()}}
+}
+$('zone').addEventListener('pointerdown',e=>{e.preventDefault();rClic()});
+$('zone').addEventListener('keydown',e=>{if(e.key===' '||e.key==='Enter'){e.preventDefault();rClic()}});
+
+/* ---------- Train serpent ---------- */
+const cv=$('serpent'),cx=cv.getContext('2d'),N=20;
+let sn,sDir,sNext,sFood,sLoop=null,sScore=0,sBest=S.get('sBest',0);$('sBest').textContent=sBest;
+function sInit(){sn=[{x:6,y:10},{x:5,y:10},{x:4,y:10}];sDir={x:1,y:0};sNext=sDir;sScore=0;$('sScore').textContent=0;sPlace();sDraw()}
+function sPlace(){do{sFood={x:Math.floor(Math.random()*N),y:Math.floor(Math.random()*N)}}while(sn.some(p=>p.x===sFood.x&&p.y===sFood.y))}
+function sDraw(msg){const c=cv.width/N;cx.fillStyle='#0b2a30';cx.fillRect(0,0,cv.width,cv.height);
+ cx.strokeStyle='rgba(255,255,255,.05)';for(let i=0;i<N;i++){cx.beginPath();cx.moveTo(0,i*c+c/2);cx.lineTo(cv.width,i*c+c/2);cx.stroke()}
+ cx.fillStyle='#ffd166';cx.beginPath();cx.arc(sFood.x*c+c/2,sFood.y*c+c/2-3,c*.18,0,7);cx.fill();cx.fillRect(sFood.x*c+c*.36,sFood.y*c+c*.42,c*.28,c*.42);
+ sn.forEach((p,i)=>{cx.fillStyle=i?'#ff8f5a':'#ff6b4a';cx.beginPath();cx.roundRect(p.x*c+1.5,p.y*c+1.5,c-3,c-3,i?4:7);cx.fill();cx.fillStyle='#0e3b43';cx.fillRect(p.x*c+c*.25,p.y*c+c*.28,c*.5,c*.22)});
+ if(msg){cx.fillStyle='rgba(7,26,36,.75)';cx.fillRect(0,cv.height/2-34,cv.width,68);cx.fillStyle='#fff';cx.font='600 20px Sora,sans-serif';cx.textAlign='center';cx.fillText(msg,cv.width/2,cv.height/2+7)}}
+function sPas(){sDir=sNext;const h={x:sn[0].x+sDir.x,y:sn[0].y+sDir.y};
+ if(h.x<0||h.y<0||h.x>=N||h.y>=N||sn.some(p=>p.x===h.x&&p.y===h.y)){stopSerp();sDraw('Déraillé ! Touche Go');return}
+ sn.unshift(h);if(h.x===sFood.x&&h.y===sFood.y){sScore++;$('sScore').textContent=sScore;if(sScore>sBest){sBest=sScore;S.set('sBest',sBest);$('sBest').textContent=sBest}sPlace();if(sScore%10===0)fete()}else sn.pop();sDraw()}
+function stopSerp(){if(sLoop){clearInterval(sLoop);sLoop=null}}
+function goSerp(){stopSerp();sInit();cv.focus();sLoop=setInterval(sPas,130)}
+const DIRS={h:{x:0,y:-1},b:{x:0,y:1},g:{x:-1,y:0},d:{x:1,y:0}};
+function sTourne(d){const v=DIRS[d];if(v.x===-sDir.x&&v.y===-sDir.y)return;sNext=v}
+$('sGo').onclick=goSerp;
+document.querySelectorAll('.croix [data-d]').forEach(b=>b.addEventListener('pointerdown',e=>{e.preventDefault();sTourne(b.dataset.d)}));
+addEventListener('keydown',e=>{const m={ArrowLeft:'g',ArrowRight:'d',ArrowUp:'h',ArrowDown:'b'}[e.key];if(m&&sLoop){e.preventDefault();sTourne(m)}});
+let tx,ty;cv.addEventListener('pointerdown',e=>{tx=e.clientX;ty=e.clientY;if(!sLoop)goSerp()});
+cv.addEventListener('pointermove',e=>{if(tx==null||!sLoop)return;const dx=e.clientX-tx,dy=e.clientY-ty;if(Math.max(Math.abs(dx),Math.abs(dy))<18)return;sTourne(Math.abs(dx)>Math.abs(dy)?(dx>0?'d':'g'):(dy>0?'b':'h'));tx=e.clientX;ty=e.clientY});
+cv.addEventListener('pointerup',()=>{tx=null});
+sInit();sDraw('Touche Go pour partir');
+
+
+/* ---------- Puissance 4 (négamax alpha-bêta) ---------- */
+{
+ const W=7,H=6;let B,fin,niv=S.get('p4niv',4),sc=S.get('p4sc',{v:0,n:0,d:0}),pense=false;
+ const libre=c=>B[c][H-1]===0;
+ const joue=(c,j)=>{for(let r=0;r<H;r++)if(!B[c][r]){B[c][r]=j;return r}return -1};
+ const retire=c=>{for(let r=H-1;r>=0;r--)if(B[c][r]){B[c][r]=0;return}};
+ const lignes=[];for(let c=0;c<W;c++)for(let r=0;r<H;r++)for(const[dc,dr]of[[1,0],[0,1],[1,1],[1,-1]]){const L=[];for(let k=0;k<4;k++){const x=c+dc*k,y=r+dr*k;if(x<0||x>=W||y<0||y>=H)break;L.push([x,y])}if(L.length===4)lignes.push(L)}
+ const gagne=j=>lignes.find(L=>L.every(([x,y])=>B[x][y]===j));
+ const evalue=j=>{let s=0;for(const L of lignes){let m=0,o=0;for(const[x,y]of L){if(B[x][y]===j)m++;else if(B[x][y])o++}if(o===0)s+=[0,1,8,40,0][m];if(m===0)s-=[0,1,8,45,0][o]}for(let r=0;r<H;r++){if(B[3][r]===j)s+=4;else if(B[3][r])s-=4}return s};
+ const ordre=[3,2,4,1,5,0,6];
+ function nega(d,al,be,j){
+  const o=3-j;if(gagne(o))return -100000-d;
+  if(ordre.every(c=>!libre(c)))return 0;
+  if(d===0)return evalue(j);
+  let best=-Infinity;
+  for(const c of ordre){if(!libre(c))continue;joue(c,j);const v=-nega(d-1,-be,-al,o);retire(c);if(v>best)best=v;if(v>al)al=v;if(al>=be)break}
+  return best;
+ }
+ function rend(gl){
+  $('p4').innerHTML=Array.from({length:W},(_,c)=>`<button type="button" class="col" data-c="${c}" aria-label="Colonne ${c+1}">${Array.from({length:H},(_,k)=>{const r=H-1-k,v=B[c][r],w=gl&&gl.some(([x,y])=>x===c&&y===r);return`<i class="${v===1?'j':v===2?'r':''}${w?' w':''}"></i>`}).join('')}</button>`).join('');
+  [...$('p4').children].forEach(b=>b.onclick=()=>clic(+b.dataset.c));
+  $('p4V').textContent=sc.v;$('p4N').textContent=sc.n;$('p4D').textContent=sc.d;
+  [...$('p4Niv').children].forEach(b=>b.classList.toggle('on',+b.dataset.n===niv));
+ }
+ function bilan(j){const g=gagne(j);if(g){fin=true;if(j===1){sc.v++;$('p4Msg').textContent='Gagné ! L’IA s’incline.';fete()}else{sc.d++;$('p4Msg').textContent='L’IA aligne ses 4 jetons.'}S.set('p4sc',sc);rend(g);return true}
+  if(ordre.every(c=>!libre(c))){fin=true;sc.n++;S.set('p4sc',sc);$('p4Msg').textContent='Grille pleine : match nul.';rend();return true}return false}
+ function clic(c){if(fin||pense||!libre(c))return;joue(c,1);rend();if(bilan(1))return;pense=true;$('p4Msg').textContent='L’IA réfléchit…';
+  setTimeout(()=>{let bc=null,bv=-Infinity;for(const k of ordre){if(!libre(k))continue;joue(k,2);const v=-nega(niv-1,-Infinity,Infinity,1)+(niv===2?Math.random()*30:0);retire(k);if(v>bv){bv=v;bc=k}}
+   joue(bc,2);pense=false;$('p4Msg').textContent='À toi.';rend();bilan(2)},60)}
+ function nouv(){B=Array.from({length:W},()=>Array(H).fill(0));fin=false;pense=false;$('p4Msg').textContent='Tu commences : touche une colonne.';rend()}
+ [...$('p4Niv').children].forEach(b=>b.onclick=()=>{niv=+b.dataset.n;S.set('p4niv',niv);nouv()});
+ $('p4Nouv').onclick=nouv;nouv();
+}
+
+/* ---------- Pierre, feuille, ciseaux (IA à mémoire) ---------- */
+{
+ const N=['Pierre','Feuille','Ciseaux'];let hist=[],sc=S.get('pfcsc',{v:0,n:0,d:0});
+ const aff=()=>{$('cV').textContent=sc.v;$('cN').textContent=sc.n;$('cD').textContent=sc.d};aff();
+ function predit(){
+  // cherche ce que tu as joué après tes 2 puis 1 derniers coups (Markov), sinon ton coup le plus fréquent
+  for(const k of[3,2,1]){if(hist.length<k)continue;const cle=hist.slice(-k).join('');const cnt=[0,0,0];
+   for(let i=k;i<hist.length;i++)if(hist.slice(i-k,i).join('')===cle)cnt[hist[i]]++;
+   const m=Math.max(...cnt);if(m>0)return cnt.indexOf(m)}
+  if(!hist.length)return Math.floor(Math.random()*3);
+  const cnt=[0,0,0];hist.forEach(h=>cnt[h]++);return cnt.indexOf(Math.max(...cnt));
+ }
+ [...$('pfcBtn').children].forEach(b=>b.onclick=()=>{
+  const moi=+b.dataset.c,ia=Math.random()<.1?Math.floor(Math.random()*3):(predit()+1)%3;
+  hist.push(moi);
+  $('cMoi').textContent=N[moi];$('cIa').textContent=N[ia];
+  const r=(moi-ia+3)%3;
+  if(r===0){sc.n++;$('cMsg').textContent='Égalité.'}else if(r===1){sc.v++;$('cMsg').textContent='Gagné !'}else{sc.d++;$('cMsg').textContent='L’IA t’avait vu venir.'}
+  if(hist.length>=10){const tot=sc.v+sc.d;$('cMsg').textContent+=' · L’IA gagne '+(tot?Math.round(sc.d/tot*100):0)+' % des manches décisives.'}
+  S.set('pfcsc',sc);aff();
+ });
+}
+
+/* ---------- Allumettes (Nim) ---------- */
+{
+ let n,fin,sc=S.get('nimsc',{v:0,d:0});
+ const rend=()=>{$('allum').innerHTML=Array.from({length:21},(_,i)=>`<i class="${i<n?'':'prise'}"></i>`).join('');$('nV').textContent=sc.v;$('nD').textContent=sc.d;
+  [...$('nBtn').children].forEach(b=>b.disabled=fin||+b.dataset.k>n)};
+ function prend(k,qui){n-=k;if(n<=0){fin=true;if(qui==='moi'){sc.d++;$('nMsg').textContent='Tu as pris la dernière… l’IA gagne.'}else{sc.v++;$('nMsg').textContent='L’IA a dû prendre la dernière : gagné !';fete()}S.set('nimsc',sc)}rend()}
+ [...$('nBtn').children].forEach(b=>b.onclick=()=>{if(fin)return;const k=+b.dataset.k;prend(k,'moi');if(fin)return;
+  // stratégie gagnante : laisser un nombre de la forme 4m+1 ; 15 % d'erreurs pour laisser une chance
+  let ia=(n-1)%4;if(ia===0||Math.random()<.15)ia=1+Math.floor(Math.random()*Math.min(3,n));ia=Math.min(ia,n);
+  setTimeout(()=>{$('nMsg').textContent='Tu prends '+k+', l’IA en prend '+ia+'. Il en reste '+Math.max(0,n-ia)+'.';prend(ia,'ia')},400)});
+ $('nNouv').onclick=()=>{n=21;fin=false;$('nMsg').textContent='À toi : 21 allumettes.';rend()};
+ $('nNouv').onclick();
+}
+
+/* ---------- Bataille navale ---------- */
+{
+ const T=8,FL=[4,3,3,2,2];let mer,tirsIa,fin,cibles,sc=S.get('navsc',{v:0,d:0});
+ function place(){const g=Array(T*T).fill(0);let id=1;for(const l of FL){for(;;){const h=Math.random()<.5,x=Math.floor(Math.random()*(h?T-l+1:T)),y=Math.floor(Math.random()*(h?T:T-l+1));
+   const cs=Array.from({length:l},(_,k)=>(y+(h?0:k))*T+x+(h?k:0));if(cs.every(c=>!g[c])){cs.forEach(c=>g[c]=id);id++;break}}}return g}
+ const coule=(g,v,id)=>g.every((x,i)=>x!==id||v[i]);
+ function rend(){
+  $('navIa').innerHTML=mer.ia.map((x,i)=>`<button type="button" data-i="${i}" class="${mer.vIa[i]?(x?(coule(mer.ia,mer.vIa,x)?'cou':'tou'):'eau'):''}" aria-label="Case ${i+1}"></button>`).join('');
+  [...$('navIa').children].forEach(b=>b.onclick=()=>tir(+b.dataset.i));
+  $('navMoi').innerHTML=mer.moi.map((x,i)=>`<i class="${x?'bat ':''}${mer.vMoi[i]?(x?'tou':'eau'):''}"></i>`).join('');
+  $('bV').textContent=sc.v;$('bD').textContent=sc.d;
+ }
+ function tir(i){if(fin||mer.vIa[i])return;mer.vIa[i]=1;const x=mer.ia[i];
+  $('bMsg').textContent=x?(coule(mer.ia,mer.vIa,x)?'Coulé !':'Touché !'):'Dans l’eau.';
+  if(mer.ia.every((x,k)=>!x||mer.vIa[k])){fin=true;sc.v++;S.set('navsc',sc);$('bMsg').textContent='Toute la flotte de l’IA est coulée : victoire !';rend();fete();return}
+  rend();setTimeout(tourIa,450)}
+ function tourIa(){
+  if(fin)return;let c=null;
+  while(cibles.length&&c===null){const k=cibles.pop();if(!mer.vMoi[k])c=k}
+  if(c===null){const libres=mer.moi.map((_,k)=>k).filter(k=>!mer.vMoi[k]&&((k%T)+Math.floor(k/T))%2===0);const tous=mer.moi.map((_,k)=>k).filter(k=>!mer.vMoi[k]);const l=libres.length?libres:tous;c=l[Math.floor(Math.random()*l.length)]}
+  mer.vMoi[c]=1;const x=mer.moi[c];
+  if(x){const cx=c%T,cy=Math.floor(c/T);[[1,0],[-1,0],[0,1],[0,-1]].forEach(([dx,dy])=>{const nx=cx+dx,ny=cy+dy;if(nx>=0&&nx<T&&ny>=0&&ny<T&&!mer.vMoi[ny*T+nx])cibles.push(ny*T+nx)});
+   if(coule(mer.moi,mer.vMoi,x))cibles=[];}
+  $('bMsg').textContent+=' L’IA tire… '+(x?(coule(mer.moi,mer.vMoi,x)?'elle coule un de tes bateaux.':'elle te touche.'):'à l’eau.');
+  if(mer.moi.every((x,k)=>!x||mer.vMoi[k])){fin=true;sc.d++;S.set('navsc',sc);$('bMsg').textContent='L’IA a coulé toute ta flotte.'}
+  rend();
+ }
+ $('bNouv').onclick=()=>{mer={ia:place(),moi:place(),vIa:Array(T*T).fill(0),vMoi:Array(T*T).fill(0)};cibles=[];fin=false;$('bMsg').textContent='À toi de tirer.';rend()};
+ $('bNouv').onclick();
+}
+
+onglet(S.get('onglet','p4'));
 }
 </script>
 </body>
